@@ -45,10 +45,8 @@ test -s "$OUT/gaokun3.gpg"
     [[ -f gaokun3.db.sig ]] || cp gaokun3.db.tar.gz.sig gaokun3.db.sig
     gpgv --keyring "$OUT/gaokun3.gpg" gaokun3.db.sig gaokun3.db
 )
-cat > "$OUT/index.html" <<'HTML'
-<!doctype html><html lang="en"><meta charset="utf-8"><title>Gaokun3 packages</title><h1>Gaokun3 package repository</h1><p>Native ARM64 platform packages. <a href="https://github.com/gaokun3/repo">Installation and source</a>.</p><p><a href="gaokun3.asc">Repository public key</a> · <a href="https://github.com/gaokun3/packages/releases">Package releases</a></p></html>
-HTML
 [[ -z "$(find "$OUT" -type l -print -quit)" ]]
+python3 index.py "$OUT"
 # Leave headroom below the Pages 1 GB limit.
 [[ "$(du -sb "$OUT" | cut -f1)" -lt 950000000 ]]
 du -sh "$OUT"

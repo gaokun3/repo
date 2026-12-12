@@ -8,7 +8,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: [releases.env, build.sh, fetch.py, .github/workflows/publish.yml]
+    paths: [releases.env, build.sh, fetch.py, index.py, .github/workflows/publish.yml]
 
 permissions:
   contents: read
