@@ -2,9 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-面向华为 MateBook E Go（Gaokun3）的 [ARM64 平台软件源](https://gaokun3.github.io/repo/)。软件包来自固定版本的 [gaokun3/packages Releases](https://github.com/gaokun3/packages/releases)。Ubuntu 和 Debian 共享平台 DEB，Fedora 使用 RPM，Arch Linux ARM 使用 Pacman。
-
-当前提供内核、模块、可选头文件、固件和板级支持包。各发行版专用的用户态包及传感器配置仍通过独立 Release 提供。
+面向华为 MateBook E Go（Gaokun3）的 [ARM64 签名软件源](https://gaokun3.github.io/repo/)。软件包来自 [gaokun3/packages](https://github.com/gaokun3/packages/releases)，覆盖内核、模块、可选头文件、固件、板级支持、定制用户态和传感器配置。`gaokun3-userspace` 元包会安装对应的相机、指纹、传感器、VA-API 组件及 `gaokun3-sensors-config`。
 
 **生产签名公钥指纹（OpenPGP）** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5`
 
@@ -22,13 +20,26 @@ gpg --show-keys --fingerprint gaokun3.asc
 
 ### Ubuntu / Debian
 
-将核验后的 ASCII 公钥安装到 `/usr/share/keyrings/gaokun3.asc`。在 `/etc/apt/sources.list.d/gaokun3.list` 中写入以下内容。
+将已核验的公钥放在 `/usr/share/keyrings/gaokun3.asc`。`/etc/apt/sources.list.d/gaokun3.list` 需要两行。第一行提供共享平台包和传感器配置，第二行只启用对应发行版的用户态索引。下面以 Ubuntu 26.04 为例。Debian 14 请把第二行中的 `apt-ubuntu-26.04` 换为 `apt-debian-forky`。不要同时启用两个用户态索引。
 
 ```text
 deb [arch=arm64 signed-by=/usr/share/keyrings/gaokun3.asc] https://gaokun3.github.io/repo/apt/ ./
+deb [arch=arm64 signed-by=/usr/share/keyrings/gaokun3.asc] https://gaokun3.github.io/repo/apt-ubuntu-26.04/ ./
 ```
 
-执行 `sudo apt update` 和 `sudo apt install linux-gaokun3`。如需编译外部模块，可另装 `linux-headers-gaokun3`。
+把下列优先级写入 `/etc/apt/preferences.d/gaokun3`，核对候选版本后安装。编译外部模块时可另装 `linux-headers-gaokun3`。
+
+```text
+Package: hexagonrpcd libssc2 libfprint-2-2 libspa-0.2-libcamera iio-sensor-proxy libcamera-gaokun qcom-va-driver
+Pin: release o=Gaokun3
+Pin-Priority: 990
+```
+
+```bash
+sudo apt update
+apt-cache policy gaokun3-userspace libfprint-2-2
+sudo apt install linux-gaokun3 gaokun3-userspace
+```
 
 ### Fedora
 
@@ -36,19 +47,21 @@ deb [arch=arm64 signed-by=/usr/share/keyrings/gaokun3.asc] https://gaokun3.githu
 
 ```ini
 [gaokun3]
-name=Gaokun3 platform packages
+name=Gaokun3
 baseurl=https://gaokun3.github.io/repo/rpm/
 enabled=1
+priority=5
+skip_if_unavailable=False
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-gaokun3
 ```
 
-执行 `sudo dnf upgrade --refresh kernel-gaokun3`。首次导入密钥时请核对指纹。
+执行 `sudo dnf install --refresh kernel-gaokun3 gaokun3-userspace`。首次导入密钥时请核对指纹。
 
 ### Arch Linux ARM
 
-预装源的镜像在首次启动时由 `gaokun3-pacman-init.service` 初始化本机密钥环。手动配置时，执行 `sudo pacman-key --add gaokun3.asc`，再用 `sudo pacman-key --lsign-key FINGERPRINT` 对已核验的指纹进行本地签名。将 `FINGERPRINT` 换成完整指纹。在 `/etc/pacman.conf` 中加入以下内容。
+预装源的镜像在首次启动时由 `gaokun3-pacman-init.service` 初始化本机密钥环。手动配置时，执行 `sudo pacman-key --add gaokun3.asc`，再用 `sudo pacman-key --lsign-key FINGERPRINT` 对已核验的指纹进行本地签名。将 `FINGERPRINT` 换成完整指纹。在 `/etc/pacman.conf` 的 `[core]` 前加入项目源，让同名包优先使用项目版本。
 
 ```ini
 [gaokun3]
@@ -56,13 +69,17 @@ SigLevel = Required TrustedOnly
 Server = https://gaokun3.github.io/repo/arch/
 ```
 
-执行 `sudo pacman -Syu` 完整升级系统，避免局部升级。
+执行 `sudo pacman -Syu linux-gaokun3 gaokun3-userspace` 完整升级系统，避免局部升级。
+
+## 旧版镜像
+
+先备份，在副本上验证。对照上面的配置检查 `apt-mark showhold`、Fedora 的 `excludepkgs` 和 Arch 的 `IgnorePkg`。只移除已确认来自旧构建器的项目包锁定，保留个人限制和 Fedora 的通用内核排除项。APT 优先级 990 不会强制降级。安装前检查事务计划，若要替换所需的定制包或移除正在运行的内核，请停止操作。手工复制文件的旧系统需另行验证迁移。
 
 ## 维护和部署
 
-修改 [releases.env](releases.env) 选择各组件的发布标签并固定其 `manifest.json` 的 SHA256。构建器复用已发布的二进制文件，仅为 RPM 暂存副本签名。旧版本仍保留在 Releases，Git 中不存放这些软件包。
+[releases.env](releases.env) 固定平台包发布清单、四个用户态归档、三份传感器包的标签和 SHA256，以及 [userspace.json](https://github.com/gaokun3/packages/blob/main/userspace.json) 的提交和 SHA256。依赖有变化时要提升元包版本。构建器核对哈希与配方中的包名，为各发行版生成原生元包，仅对 RPM 暂存副本签名。旧版资产保留在 Releases，Git 中不存放软件包。
 
-在 Linux 上安装 apt-utils、rpm、createrepo-c、pacman-package-manager、makepkg、libarchive-tools、Python、curl 和 GnuPG。将 `GPGKEY` 设为签名密钥指纹，使用新的输出目录运行 `./build.sh`。注意控制站点大小，Pages 已发布站点上限为 1 GB，带宽软限制为每月 100 GB。
+在 Linux 上安装 apt-utils、rpm、createrepo-c、pacman-package-manager、makepkg、fakeroot、zstd、libarchive-tools、Python、curl 和 GnuPG。将 `GPGKEY` 设为签名密钥指纹，使用新的输出目录运行 `./build.sh`。注意控制站点大小，Pages 已发布站点上限为 1 GB，带宽软限制为每月 100 GB。
 
 ### 初始设置
 
@@ -80,6 +97,6 @@ gh variable set REPO_SIGNING_FINGERPRINT --env github-pages --body FINGERPRINT -
 
 ### 验证和发布
 
-1. `main` 上匹配工作流路径的推送使用临时密钥构建和验证三个候选软件源。`check.sh` 另行通过 HTTPS 检查线上站点。部署前，此时访问的是旧版。推送不会部署。
+1. `main` 上匹配工作流路径的推送使用临时密钥构建和验证三种包管理器的候选索引。`check.sh` 另行通过 HTTPS 检查线上站点。部署前，此时访问的是旧版。推送不会部署。
 2. 确认需要发布时，在 `main` 手动运行 [Publish package repository](.github/workflows/publish.yml) 并开启 `publish`。只使用专用生产密钥。
-3. Pages 部署完成后，关闭 `publish` 再运行一次。对照 `releases.env` 核查 APT、Fedora DNF5 和 Pacman 日志。线上检查覆盖公钥、元数据和软件包下载。安装、升级与回退在一次性镜像中另行验证。
+3. Pages 部署完成后，关闭 `publish` 再运行一次。对照 `releases.env` 核查两组 APT 索引、Fedora DNF5 和 Pacman 日志。线上检查覆盖公钥、元数据和软件包下载。安装、升级与回退在一次性镜像中另行验证。

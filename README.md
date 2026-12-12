@@ -2,11 +2,11 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Static ARM64 platform package repositories](https://gaokun3.github.io/repo/) for Huawei MateBook E Go (Gaokun3), built from pinned [gaokun3/packages releases](https://github.com/gaokun3/packages/releases). Ubuntu and Debian share the platform DEBs; Fedora uses RPM; Arch Linux ARM uses Pacman. The platform repository supplies kernel, modules, optional headers, firmware and support. Distro-specific userspace and sensor configuration remain in their original releases until validated separately.
+[Signed ARM64 packages](https://gaokun3.github.io/repo/) for Huawei MateBook E Go (Gaokun3). This site distributes the kernel, modules, optional headers, firmware, board support, patched userspace and sensor configuration from [gaokun3/packages](https://github.com/gaokun3/packages/releases). `gaokun3-userspace` pulls in the matching camera, fingerprint, sensor and VA-API packages, including `gaokun3-sensors-config`.
 
 **Production signing key fingerprint (OpenPGP):** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5`
 
-## Use on package-managed images
+## Use after deployment and validation
 
 Images from the current [build scripts](https://github.com/gaokun3/build) already configure this source. Check existing settings before adding it manually.
 
@@ -20,13 +20,26 @@ gpg --show-keys --fingerprint gaokun3.asc
 
 ### Ubuntu / Debian
 
-Install the verified ASCII public key in `/usr/share/keyrings/gaokun3.asc`. Add this line to `/etc/apt/sources.list.d/gaokun3.list`:
+Install the verified key at `/usr/share/keyrings/gaokun3.asc`. Use two entries in `/etc/apt/sources.list.d/gaokun3.list`. The first serves shared platform packages and sensor configuration. The second selects userspace for Ubuntu 26.04 in this example. For Debian 14 replace `apt-ubuntu-26.04` with `apt-debian-forky`. Never enable both userspace indexes.
 
-```
+```text
 deb [arch=arm64 signed-by=/usr/share/keyrings/gaokun3.asc] https://gaokun3.github.io/repo/apt/ ./
+deb [arch=arm64 signed-by=/usr/share/keyrings/gaokun3.asc] https://gaokun3.github.io/repo/apt-ubuntu-26.04/ ./
 ```
 
-Run `sudo apt update` and `sudo apt install linux-gaokun3`. Headers remain optional (`linux-headers-gaokun3`).
+Use the following priorities in `/etc/apt/preferences.d/gaokun3`. Review the selected candidates before installing. Add `linux-headers-gaokun3` only for external modules.
+
+```text
+Package: hexagonrpcd libssc2 libfprint-2-2 libspa-0.2-libcamera iio-sensor-proxy libcamera-gaokun qcom-va-driver
+Pin: release o=Gaokun3
+Pin-Priority: 990
+```
+
+```bash
+sudo apt update
+apt-cache policy gaokun3-userspace libfprint-2-2
+sudo apt install linux-gaokun3 gaokun3-userspace
+```
 
 ### Fedora
 
@@ -34,19 +47,21 @@ Install the verified ASCII public key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-gaokun3`.
 
 ```ini
 [gaokun3]
-name=Gaokun3 platform packages
+name=Gaokun3
 baseurl=https://gaokun3.github.io/repo/rpm/
 enabled=1
+priority=5
+skip_if_unavailable=False
 gpgcheck=1
 repo_gpgcheck=1
 gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-gaokun3
 ```
 
-Run `sudo dnf upgrade --refresh kernel-gaokun3` on a package-managed Gaokun3 image.
+Run `sudo dnf install --refresh kernel-gaokun3 gaokun3-userspace` on a package-managed Gaokun3 image.
 
 ### Arch Linux ARM
 
-On preconfigured images, `gaokun3-pacman-init.service` initializes the device keyring at first boot. For manual setup, import the verified public key with `sudo pacman-key --add gaokun3.asc` and locally sign its verified fingerprint with `sudo pacman-key --lsign-key FINGERPRINT`. Add to `/etc/pacman.conf`:
+On preconfigured images, `gaokun3-pacman-init.service` initializes the device keyring at first boot. For manual setup, import the verified public key with `sudo pacman-key --add gaokun3.asc` and locally sign its verified fingerprint with `sudo pacman-key --lsign-key FINGERPRINT`. Place the following section before `[core]` in `/etc/pacman.conf` so that project packages take priority.
 
 ```ini
 [gaokun3]
@@ -54,13 +69,17 @@ SigLevel = Required TrustedOnly
 Server = https://gaokun3.github.io/repo/arch/
 ```
 
-Run `sudo pacman -Syu` on a package-managed image. Avoid partial upgrades.
+Run `sudo pacman -Syu linux-gaokun3 gaokun3-userspace` on a package-managed image. Avoid partial upgrades.
+
+## Earlier images
+
+Back up first and test on a copy. Compare your settings with the examples above. Check `apt-mark showhold`, Fedora `excludepkgs` and Arch `IgnorePkg` for entries added by the old builder. Remove only confirmed project locks. Keep personal restrictions and the Fedora generic kernel exclusions. Review the package manager transaction before applying it. APT priority 990 does not force downgrades. Stop if a required patched package would be replaced or the running kernel would be removed. Unmanaged installations require separate migration work.
 
 ## Maintain
 
-Edit `releases.env` to select the component release and its manifest SHA256. The existing Release binaries are reused; staged RPM copies receive a repository signature. Old versions remain available in Releases. No binaries are stored in Git. On Linux, install apt-utils, rpm, createrepo-c, pacman-package-manager, makepkg, libarchive-tools, Python, curl and GnuPG; set `GPGKEY` to the signing key fingerprint and run `./build.sh` with a fresh output directory.
+[releases.env](releases.env) pins the platform release manifests, four userspace archives, three sensor packages and the commit and SHA256 of [userspace.json](https://github.com/gaokun3/packages/blob/main/userspace.json). Increment the metapackage version when changing dependencies. The builder verifies the selected inputs, checks package names against the recipe and generates a native metapackage per distribution. The existing Release binaries are reused; staged RPM copies receive a repository signature. Old versions remain available in Releases. No binaries are stored in Git. On Linux, install apt-utils, rpm, createrepo-c, pacman-package-manager, makepkg, fakeroot, zstd, libarchive-tools, Python, curl and GnuPG; set `GPGKEY` to the signing key fingerprint and run `./build.sh` with a fresh output directory.
 
-Changes to the listed inputs on main build and verify all three candidate repositories with a disposable test key. The separate check.sh step tests the live site over HTTPS with APT, Fedora DNF5 and Pacman. A pre-deploy check sees the previous site. Pushes never deploy. To publish, configure a dedicated persistent signing key and run **Publish package repository** from Actions with **publish** enabled. Do not publish a test key.
+Changes to the listed inputs on main build and verify candidate indexes for all three package managers with a disposable test key. The separate check.sh step tests the live site over HTTPS with both APT index pairs, Fedora DNF5 and Pacman. A pre-deploy check sees the previous site. Pushes never deploy. To publish, configure a dedicated persistent signing key and run **Publish package repository** from Actions with **publish** enabled. Do not publish a test key.
 
 ### One-time setup
 
