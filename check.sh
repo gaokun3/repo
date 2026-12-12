@@ -44,6 +44,21 @@ modules="$(apt-cache depends "$image" | awk '/Depends: linux-modules-/{print $2}
 [[ -n "$modules" && "$modules" != *$'\n'* ]]
 (cd "$tmp/apt/packages"; apt-get download linux-gaokun3 "$image" "$modules" firmware-gaokun3 gaokun3-support)
 for pkg in "$tmp"/apt/packages/*.deb; do dpkg-deb -f "$pkg" Package Version Architecture; done
+for suite in apt-ubuntu-26.04 apt-debian-forky; do
+    printf 'deb [arch=arm64 signed-by=%s] %s/%s/ ./\n' "$tmp/key.gpg" "$base" "$suite" > "$tmp/apt/overlay.list"
+    cat "$tmp/apt/sources.list" "$tmp/apt/overlay.list" > "$tmp/apt/combined.list"
+    opts=(-o Dir::Etc::sourcelist="$tmp/apt/combined.list")
+    apt-get "${opts[@]}" update
+    meta="$(apt-cache "${opts[@]}" show gaokun3-userspace)"
+    grep -F "Version:" <<< "$meta"
+    if [[ "$suite" == apt-ubuntu-* ]]; then
+        grep -F '+ubuntu' <<< "$meta"
+    else
+        grep -F '+debian' <<< "$meta"
+    fi
+    mkdir "$tmp/apt/packages/$suite"
+    (cd "$tmp/apt/packages/$suite"; apt-get "${opts[@]}" download gaokun3-userspace gaokun3-sensors-config libssc2 libfprint-2-2 libspa-0.2-libcamera)
+done
 unset APT_CONFIG
 echo 'PASS: APT HTTPS metadata and package download'
 
@@ -65,7 +80,7 @@ pac=(pacman --config "$tmp/pacman.conf" --root "$tmp/arch/root" --dbpath "$tmp/a
 "${pac[@]}" -Sl gaokun3
 runtime="$("${pac[@]}" -Slq gaokun3 | grep '^linux-gaokun3-runtime-')"
 [[ -n "$runtime" && "$runtime" != *$'\n'* ]]
-"${pac[@]}" -Swdd linux-gaokun3 "$runtime" linux-firmware-gaokun3 gaokun3-support
+"${pac[@]}" -Swdd linux-gaokun3 "$runtime" linux-firmware-gaokun3 gaokun3-support gaokun3-userspace gaokun3-sensors-config libssc libfprint pipewire-libcamera
 for pkg in "$tmp"/arch/cache/*.pkg.tar.zst; do
     # repo-add can embed signatures in the database; independently check the sidecar too.
     curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$base/arch/$(basename "$pkg").sig" -o "$pkg.sig"
@@ -104,8 +119,8 @@ if ! "${dnf[@]}" makecache --refresh; then
     find "$tmp/rpm/root/var/log" -type f -name '*.log' -exec tail -n 40 {} \;
     exit 1
 fi
-"${dnf[@]}" repoquery kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support
-"${dnf[@]}" download --destdir="$tmp/rpm/packages" kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support
+"${dnf[@]}" repoquery kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support gaokun3-userspace gaokun3-sensors-config libssc libfprint pipewire-plugin-libcamera
+"${dnf[@]}" download --destdir="$tmp/rpm/packages" kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support gaokun3-userspace gaokun3-sensors-config libssc libfprint pipewire-plugin-libcamera
 rpm --dbpath "$tmp/rpm/db" --import "$tmp/key.asc"
 rpmkeys --dbpath "$tmp/rpm/db" --checksig "$tmp"/rpm/packages/*.rpm
 FEDORA
