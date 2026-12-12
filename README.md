@@ -1,2 +1,68 @@
-# repo
-Native Linux package repositories for Gaokun3
+# Gaokun3 package repository
+
+Static ARM64 platform package repositories for Huawei MateBook E Go (Gaokun3), built from pinned [gaokun3/packages releases](https://github.com/gaokun3/packages/releases). Ubuntu and Debian share the platform DEBs; Fedora uses RPM; Arch Linux ARM uses Pacman. The platform repository supplies kernel, modules, optional headers, firmware and support. Distro-specific userspace and sensor configuration remain in their original releases until validated separately.
+
+## Maintain
+
+Edit `releases.env` to select the component release and its manifest SHA256. The existing Release binaries are reused; staged RPM copies receive a repository signature. Old versions remain available in Releases. No binaries are stored in Git. On Linux, install apt-utils, rpm, createrepo-c, pacman-package-manager, makepkg, libarchive-tools, Python, curl and GnuPG; set `GPGKEY` to the signing key fingerprint and run `./build.sh` with a fresh output directory.
+
+Changes on main build and verify all three repositories with a disposable test key. No site is deployed automatically. To publish, configure a dedicated persistent signing key and run **Publish package repository** from Actions with **publish** enabled. Do not publish a test key.
+
+### One-time setup
+
+Enable Settings → Pages → GitHub Actions. In a trusted local terminal, create a dedicated CI signing key and securely back it up. Never commit or paste the private key into chat.
+
+```bash
+gpg --batch --pinentry-mode loopback --passphrase '' \
+  --quick-generate-key 'Gaokun3 package repository' rsa3072 sign 2y
+gpg --list-secret-keys --keyid-format long
+# Replace FINGERPRINT with the full fingerprint displayed by GnuPG.
+gpg --armor --export-secret-keys FINGERPRINT | gh secret set REPO_SIGNING_KEY -R gaokun3/repo
+gh variable set REPO_SIGNING_FINGERPRINT --body FINGERPRINT -R gaokun3/repo
+```
+
+Record the verified public fingerprint in this README before deployment and restrict the github-pages environment to main. Keep the active package set small (Pages published-site limit 1 GB, soft bandwidth limit 100 GB/month).
+
+## Use (after deployment and validation)
+
+Download `gaokun3.asc` from `https://gaokun3.github.io/repo/` and verify its full fingerprint against the maintainer's published fingerprint. Do not bypass signature verification. The URLs below are intended endpoints; deployment and native client testing are required before general use.
+
+### Ubuntu / Debian
+
+Install the verified key in `/usr/share/keyrings/gaokun3.gpg` using `gpg --dearmor`. Add this line to `/etc/apt/sources.list.d/gaokun3.list`:
+
+```
+deb [arch=arm64 signed-by=/usr/share/keyrings/gaokun3.gpg] https://gaokun3.github.io/repo/apt/ ./
+```
+
+Run `sudo apt update` and `sudo apt install linux-gaokun3`. Headers remain optional (`linux-headers-gaokun3`).
+
+### Fedora
+
+Install the verified ASCII public key in `/etc/pki/rpm-gpg/RPM-GPG-KEY-gaokun3`. Add `/etc/yum.repos.d/gaokun3.repo`:
+
+```ini
+[gaokun3]
+name=Gaokun3 platform packages
+baseurl=https://gaokun3.github.io/repo/rpm/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file:///etc/pki/rpm-gpg/RPM-GPG-KEY-gaokun3
+```
+
+Run `sudo dnf upgrade --refresh kernel-gaokun3` on a package-managed Gaokun3 image.
+
+### Arch Linux ARM
+
+Import the verified public key with `sudo pacman-key --add gaokun3.asc` and locally sign its verified fingerprint with `sudo pacman-key --lsign-key FINGERPRINT`. Add to `/etc/pacman.conf`:
+
+```ini
+[gaokun3]
+SigLevel = Required TrustedOnly
+Server = https://gaokun3.github.io/repo/arch/
+```
+
+Run `sudo pacman -Syu` on a package-managed image. Avoid partial upgrades.
+
+Mount /boot/efi before updating. Keep a known-good previous kernel and its modules. Package hooks generate versioned UKIs and preserve `default @saved`. This repository is not an automatic migration tool for older unmanaged images. A successful build is not proof of physical hardware functionality.
