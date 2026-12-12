@@ -37,9 +37,7 @@ jobs:
           export GPGKEY
           ./build.sh
       - name: Test published repository with native clients
-        run: |
-          sudo apt-get install -y dnf5
-          sudo ./check.sh
+        run: sudo ./check.sh
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish

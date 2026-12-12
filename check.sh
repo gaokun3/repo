@@ -49,6 +49,7 @@ echo 'PASS: APT HTTPS metadata and package download'
 
 # Pacman: use an independent trusted keyring and database, download only.
 mkdir -p "$tmp/arch/root" "$tmp/arch/db" "$tmp/arch/cache"
+install -d -m 700 "$tmp/arch/gpg"
 pacman-key --gpgdir "$tmp/arch/gpg" --init
 pacman-key --gpgdir "$tmp/arch/gpg" --add "$tmp/key.asc"
 pacman-key --gpgdir "$tmp/arch/gpg" --lsign-key "$fingerprint"
@@ -93,9 +94,13 @@ repo_gpgcheck=1
 gpgkey=file://$tmp/key.asc
 skip_if_unavailable=0
 EOF
+# Fedora is the target distro. Use its native DNF5/librepo and RPM stack.
+docker run --rm -i -v "$tmp:$tmp" -e "CHECK_ROOT=$tmp" registry.fedoraproject.org/fedora:45 /bin/bash -s <<'FEDORA'
+set -euo pipefail
+export LC_ALL=C
+tmp="$CHECK_ROOT"
 dnf=(dnf5 -y --forcearch=aarch64 --releasever=45 --installroot="$tmp/rpm/root" --config="$tmp/dnf.conf" --setopt=reposdir="$tmp/rpm/repos")
 if ! "${dnf[@]}" makecache --refresh; then
-    # Preserve client diagnostics without changing signature policy.
     find "$tmp/rpm/root/var/log" -type f -name '*.log' -exec tail -n 40 {} \;
     exit 1
 fi
@@ -103,6 +108,7 @@ fi
 "${dnf[@]}" download --destdir="$tmp/rpm/packages" kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support
 rpm --dbpath "$tmp/rpm/db" --import "$tmp/key.asc"
 rpmkeys --dbpath "$tmp/rpm/db" --checksig "$tmp"/rpm/packages/*.rpm
+FEDORA
 echo 'PASS: DNF5 HTTPS metadata and signed package download'
 
 echo 'PASS: all published repository clients'
