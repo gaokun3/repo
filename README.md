@@ -21,7 +21,7 @@ gpg --armor --export-secret-keys FINGERPRINT | gh secret set REPO_SIGNING_KEY --
 gh variable set REPO_SIGNING_FINGERPRINT --env github-pages --body FINGERPRINT -R gaokun3/repo
 ```
 
-Record the verified public fingerprint in this README before deployment. Keep the active package set small (Pages published-site limit 1 GB, soft bandwidth limit 100 GB/month).
+**Production signing key fingerprint (OpenPGP):** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5` Keep the active package set small (Pages published-site limit 1 GB, soft bandwidth limit 100 GB/month).
 
 ## Use (after deployment and validation)
 
