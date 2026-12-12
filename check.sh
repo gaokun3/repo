@@ -119,10 +119,15 @@ if ! "${dnf[@]}" makecache --refresh; then
     find "$tmp/rpm/root/var/log" -type f -name '*.log' -exec tail -n 40 {} \;
     exit 1
 fi
-"${dnf[@]}" repoquery kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support gaokun3-userspace gaokun3-sensors-config libssc libfprint pipewire-plugin-libcamera
-"${dnf[@]}" download --destdir="$tmp/rpm/packages" kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support gaokun3-userspace gaokun3-sensors-config libssc libfprint pipewire-plugin-libcamera
+packages=(kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support
+          gaokun3-userspace gaokun3-sensors-config libssc libfprint pipewire-plugin-libcamera pd-mapper)
+"${dnf[@]}" repoquery "${packages[@]}"
+"${dnf[@]}" download --destdir="$tmp/rpm/packages" "${packages[@]}"
 rpm --dbpath "$tmp/rpm/db" --import "$tmp/key.asc"
 rpmkeys --dbpath "$tmp/rpm/db" --checksig "$tmp"/rpm/packages/*.rpm
+rpm --dbpath "$tmp/rpm/db" -qp --requires "$tmp"/rpm/packages/gaokun3-userspace-*.rpm | tee "$tmp/rpm/requires"
+grep -Fx pd-mapper "$tmp/rpm/requires"
+rpm --dbpath "$tmp/rpm/db" -qpl "$tmp"/rpm/packages/pd-mapper-*.rpm | grep -Fx /usr/bin/pd-mapper
 FEDORA
 echo 'PASS: DNF5 HTTPS metadata and signed package download'
 
