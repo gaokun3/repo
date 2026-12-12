@@ -12,21 +12,41 @@ on:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
 
 defaults:
   run:
     shell: bash
 
-concurrency:
-  group: pages
-  cancel-in-progress: false
-
 jobs:
-  build:
-    if: github.ref == 'refs/heads/main'
+  verify:
+    if: github.ref == 'refs/heads/main' && (github.event_name == 'push' || !inputs.publish)
     runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Install native repository tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y apt-utils rpm createrepo-c pacman-package-manager makepkg gnupg libarchive-tools
+      - name: Build and verify with disposable signing key
+        run: |
+          export GNUPGHOME="$(mktemp -d)"
+          chmod 700 "$GNUPGHOME"
+          trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
+          gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Gaokun3 CI test only' rsa3072 sign 1d
+          GPGKEY="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10; exit}')"
+          export GPGKEY
+          ./build.sh
+
+  publish:
+    if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: false
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -36,34 +56,25 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y apt-utils rpm createrepo-c pacman-package-manager makepkg gnupg libarchive-tools
-      - name: Build and verify signed repository
+      - name: Build and verify with production signing key
         env:
-          PUBLISH: ${{ github.event_name == 'workflow_dispatch' && inputs.publish }}
           REPO_SIGNING_KEY: ${{ secrets.REPO_SIGNING_KEY }}
           GPGKEY: ${{ vars.REPO_SIGNING_FINGERPRINT }}
         run: |
           export GNUPGHOME="$(mktemp -d)"
           chmod 700 "$GNUPGHOME"
           trap 'gpgconf --kill all; rm -rf "$GNUPGHOME"' EXIT
-          if [[ "$PUBLISH" == true ]]; then
-            [[ "$GPGKEY" =~ ^[0-9A-Fa-f]{40}$ && -n "$REPO_SIGNING_KEY" ]]
-            printf '%s\n' "$REPO_SIGNING_KEY" | gpg --batch --import
-            gpg --batch --list-secret-keys "$GPGKEY"
-          else
-            gpg --batch --pinentry-mode loopback --passphrase '' --quick-generate-key 'Gaokun3 CI test only' rsa3072 sign 1d
-            GPGKEY="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10; exit}')"
-          fi
+          [[ "$GPGKEY" =~ ^[0-9A-Fa-f]{40}$ && -n "$REPO_SIGNING_KEY" ]]
+          printf '%s\n' "$REPO_SIGNING_KEY" | gpg --batch --import
           unset REPO_SIGNING_KEY
+          gpg --batch --list-secret-keys "$GPGKEY"
           ./build.sh
       - name: Configure Pages
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/configure-pages@v5
       - name: Upload Pages artifact
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/upload-pages-artifact@v4
         with:
           path: out
       - name: Deploy Pages
-        if: github.event_name == 'workflow_dispatch' && inputs.publish
         uses: actions/deploy-pages@v4
         id: deployment

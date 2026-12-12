@@ -10,18 +10,18 @@ Changes on main build and verify all three repositories with a disposable test k
 
 ### One-time setup
 
-Enable Settings → Pages → GitHub Actions. In a trusted local terminal, create a dedicated CI signing key and securely back it up. Never commit or paste the private key into chat.
+Enable Settings → Pages → GitHub Actions. Under Settings → Environments → github-pages, allow deployments only from the `main` branch (no tags). Store the signing secret and fingerprint variable in that environment, not at repository scope. The push verification job uses a disposable key and cannot read the production environment. In a trusted local terminal, create a dedicated CI signing key and securely back it up. Never commit or paste the private key into chat.
 
 ```bash
 gpg --batch --pinentry-mode loopback --passphrase '' \
   --quick-generate-key 'Gaokun3 package repository' rsa3072 sign 2y
 gpg --list-secret-keys --keyid-format long
 # Replace FINGERPRINT with the full fingerprint displayed by GnuPG.
-gpg --armor --export-secret-keys FINGERPRINT | gh secret set REPO_SIGNING_KEY -R gaokun3/repo
-gh variable set REPO_SIGNING_FINGERPRINT --body FINGERPRINT -R gaokun3/repo
+gpg --armor --export-secret-keys FINGERPRINT | gh secret set REPO_SIGNING_KEY --env github-pages -R gaokun3/repo
+gh variable set REPO_SIGNING_FINGERPRINT --env github-pages --body FINGERPRINT -R gaokun3/repo
 ```
 
-Record the verified public fingerprint in this README before deployment and restrict the github-pages environment to main. Keep the active package set small (Pages published-site limit 1 GB, soft bandwidth limit 100 GB/month).
+Record the verified public fingerprint in this README before deployment. Keep the active package set small (Pages published-site limit 1 GB, soft bandwidth limit 100 GB/month).
 
 ## Use (after deployment and validation)
 
