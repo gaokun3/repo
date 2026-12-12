@@ -6,7 +6,7 @@ Static ARM64 platform package repositories for Huawei MateBook E Go (Gaokun3), b
 
 Edit `releases.env` to select the component release and its manifest SHA256. The existing Release binaries are reused; staged RPM copies receive a repository signature. Old versions remain available in Releases. No binaries are stored in Git. On Linux, install apt-utils, rpm, createrepo-c, pacman-package-manager, makepkg, libarchive-tools, Python, curl and GnuPG; set `GPGKEY` to the signing key fingerprint and run `./build.sh` with a fresh output directory.
 
-Changes on main build and verify all three repositories with a disposable test key. No site is deployed automatically. To publish, configure a dedicated persistent signing key and run **Publish package repository** from Actions with **publish** enabled. Do not publish a test key.
+Changes to the listed inputs on main build and verify all three candidate repositories with a disposable test key. The separate check.sh step tests the live site over HTTPS with APT, Fedora DNF5 and Pacman. A pre-deploy check sees the previous site. Pushes never deploy. To publish, configure a dedicated persistent signing key and run **Publish package repository** from Actions with **publish** enabled. Do not publish a test key.
 
 ### One-time setup
 
@@ -23,9 +23,13 @@ gh variable set REPO_SIGNING_FINGERPRINT --env github-pages --body FINGERPRINT -
 
 **Production signing key fingerprint (OpenPGP):** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5` Keep the active package set small (Pages published-site limit 1 GB, soft bandwidth limit 100 GB/month).
 
-## Use (after deployment and validation)
+## Verify a deployment
 
-Download `gaokun3.asc` from `https://gaokun3.github.io/repo/` and verify its full fingerprint against the maintainer's published fingerprint. Do not bypass signature verification. The URLs below are intended endpoints; deployment and native client testing are required before general use.
+After Pages deployment, run **Publish package repository** on main with **publish** disabled. Check the client logs against releases.env. The live check verifies the public key, metadata and package downloads. Test installation, upgrades and rollback separately on disposable package-managed images.
+
+## Use on package-managed images
+
+Download `gaokun3.asc` from `https://gaokun3.github.io/repo/` and verify its full fingerprint against the maintainer's published fingerprint. Do not bypass signature verification. Confirm that the installed kernel, modules, firmware and support files are package-managed before enabling updates. Older images with manually copied files require separate migration testing.
 
 ### Ubuntu / Debian
 
