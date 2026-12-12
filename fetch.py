@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import userspace
 
 BASE = "https://github.com/gaokun3/packages/releases/download"
 FORMATS = {"deb": ("apt", ".deb"), "rpm": ("rpm", ".rpm"), "arch": ("arch", ".pkg.tar.zst")}
@@ -29,10 +30,18 @@ def main():
         (out / subdir).mkdir()
     (out / "manifests").mkdir()
     components = set()
+    pins = {}
     for line in (ROOT / "releases.env").read_text().splitlines():
         if not line.strip() or line.lstrip().startswith("#"):
             continue
-        tag, sha256 = line.split()
+        fields = line.split()
+        if len(fields) == 3:
+            key, tag, sha256 = fields
+            if key in pins:
+                raise ValueError(key)
+            pins[key] = tag, sha256
+            continue
+        tag, sha256 = fields
         if not re.fullmatch(r"(?:kernel|firmware|support)-v[0-9A-Za-z.-]+", tag):
             raise ValueError(f"Invalid release tag: {tag}")
         component = tag.split("-v", 1)[0]
@@ -55,6 +64,8 @@ def main():
                 download(f"{BASE}/{tag}/{asset}", dest, item["sha256"], item["size"])
     if components != {"kernel", "firmware", "support"}:
         raise ValueError("Expected kernel, firmware and support releases")
+    userspace.stage(out, pins, download, BASE, FORMATS)
+    (out / "manifests/releases.env").write_bytes((ROOT / "releases.env").read_bytes())
     print("Verified all pinned native packages")
 
 

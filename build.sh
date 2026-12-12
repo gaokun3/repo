@@ -9,8 +9,8 @@ python3 fetch.py "$OUT"
 gpg --batch --export "$GPGKEY" > "$OUT/gaokun3.gpg"
 gpg --batch --armor --export "$GPGKEY" > "$OUT/gaokun3.asc"
 test -s "$OUT/gaokun3.gpg"
-(
-    cd "$OUT/apt"
+for suite in apt apt-ubuntu-26.04 apt-debian-forky; do (
+    cd "$OUT/$suite"
     apt-ftparchive packages . > Packages
     gzip -n -k Packages
     apt-ftparchive -o APT::FTPArchive::Release::Origin=Gaokun3 \
@@ -18,7 +18,7 @@ test -s "$OUT/gaokun3.gpg"
     gpg --batch --yes --local-user "$GPGKEY" --clearsign --output InRelease Release
     gpg --batch --yes --local-user "$GPGKEY" --armor --detach-sign --output Release.gpg Release
     gpgv --keyring "$OUT/gaokun3.gpg" InRelease
-)
+); done
 (
     cd "$OUT/rpm"
     # Sign staged RPM copies, preserving the original Release assets.

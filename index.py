@@ -6,7 +6,9 @@ import sys
 from urllib.parse import quote
 
 DESCRIPTIONS = {
-    "apt": "Ubuntu and Debian · DEB packages",
+    "apt": "Shared platform and sensor DEBs",
+    "apt-ubuntu-26.04": "Ubuntu 26.04 userspace",
+    "apt-debian-forky": "Debian forky userspace",
     "arch": "Arch Linux ARM · Pacman packages",
     "rpm": "Fedora · RPM packages",
     "manifests": "Pinned release manifests and checksums",
@@ -63,7 +65,7 @@ footer {{ margin-top: 2rem; }}
 <body>
 <nav><a href="{home}">Gaokun3</a> / <a href="https://github.com/gaokun3/repo#use-after-deployment-and-validation">Installation</a> · <a href="https://github.com/gaokun3/packages/releases">Releases</a></nav>
 <h1>{escape(title)}</h1>
-<p>Native ARM64 platform packages for Huawei MateBook E Go (Gaokun3).</p>
+<p>Native ARM64 platform and userspace packages for Huawei MateBook E Go (Gaokun3).</p>
 <table><thead><tr><th scope="col">Name</th><th scope="col">Size</th></tr></thead><tbody>
 {chr(10).join(rows)}
 </tbody></table>
