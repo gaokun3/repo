@@ -16,14 +16,14 @@ actual="$(gpg --batch --with-colons --show-keys "$tmp/key.asc" | awk -F: '$1=="p
 gpg --batch --dearmor -o "$tmp/key.gpg" "$tmp/key.asc"
 
 # APT: isolated lists, cache, status and source configuration.
-mkdir -p "$tmp/apt/lists/partial" "$tmp/apt/archives/partial" "$tmp/apt/packages"
+mkdir -p "$tmp/apt/lists/partial" "$tmp/apt/archives/partial" "$tmp/apt/packages" "$tmp/apt/empty"
 touch "$tmp/apt/status"
 printf 'deb [arch=arm64 signed-by=%s] %s/apt/ ./\n' "$tmp/key.gpg" "$base" > "$tmp/apt/sources.list"
 cat > "$tmp/apt.conf" <<EOF
-Dir::Etc::parts "-";
+Dir::Etc::parts "$tmp/apt/empty";
 Dir::Etc::main "/dev/null";
 Dir::Etc::sourcelist "$tmp/apt/sources.list";
-Dir::Etc::sourceparts "-";
+Dir::Etc::sourceparts "$tmp/apt/empty";
 Dir::State::status "$tmp/apt/status";
 Dir::State::lists "$tmp/apt/lists";
 Dir::Cache::archives "$tmp/apt/archives";
@@ -40,31 +40,12 @@ apt-get update
 apt-cache policy linux-gaokun3 firmware-gaokun3 gaokun3-support
 image="$(apt-cache depends linux-gaokun3 | awk '/Depends: linux-image-/{print $2}')"
 [[ -n "$image" && "$image" != *$'\n'* ]]
-(cd "$tmp/apt/packages"; apt-get download linux-gaokun3 "$image" firmware-gaokun3 gaokun3-support)
+modules="$(apt-cache depends "$image" | awk '/Depends: linux-modules-/{print $2}')"
+[[ -n "$modules" && "$modules" != *$'\n'* ]]
+(cd "$tmp/apt/packages"; apt-get download linux-gaokun3 "$image" "$modules" firmware-gaokun3 gaokun3-support)
 for pkg in "$tmp"/apt/packages/*.deb; do dpkg-deb -f "$pkg" Package Version Architecture; done
 unset APT_CONFIG
 echo 'PASS: APT HTTPS metadata and package download'
-
-# DNF5: verify signed metadata, download ARM64 packages, check RPM signatures.
-mkdir -p "$tmp/rpm/root" "$tmp/rpm/repos" "$tmp/rpm/packages" "$tmp/rpm/db"
-printf '[main]\n' > "$tmp/dnf.conf"
-cat > "$tmp/rpm/repos/gaokun3.repo" <<EOF
-[gaokun3]
-name=Gaokun3
-baseurl=$base/rpm/
-enabled=1
-gpgcheck=1
-repo_gpgcheck=1
-gpgkey=file://$tmp/key.asc
-skip_if_unavailable=0
-EOF
-dnf=(dnf5 -y --forcearch=aarch64 --releasever=45 --installroot="$tmp/rpm/root" --config="$tmp/dnf.conf" --setopt=reposdir="$tmp/rpm/repos")
-"${dnf[@]}" makecache --refresh
-"${dnf[@]}" repoquery kernel-gaokun3 kernel-gaokun3-core gaokun3-firmware gaokun3-support
-"${dnf[@]}" download --destdir="$tmp/rpm/packages" kernel-gaokun3 kernel-gaokun3-core gaokun3-firmware gaokun3-support
-rpm --dbpath "$tmp/rpm/db" --import "$tmp/key.asc"
-rpmkeys --dbpath "$tmp/rpm/db" --checksig "$tmp"/rpm/packages/*.rpm
-echo 'PASS: DNF5 HTTPS metadata and signed package download'
 
 # Pacman: use an independent trusted keyring and database, download only.
 mkdir -p "$tmp/arch/root" "$tmp/arch/db" "$tmp/arch/cache"
@@ -85,8 +66,43 @@ runtime="$("${pac[@]}" -Slq gaokun3 | grep '^linux-gaokun3-runtime-')"
 [[ -n "$runtime" && "$runtime" != *$'\n'* ]]
 "${pac[@]}" -Swdd linux-gaokun3 "$runtime" linux-firmware-gaokun3 gaokun3-support
 for pkg in "$tmp"/arch/cache/*.pkg.tar.zst; do
-    test -s "$pkg.sig"
+    # repo-add can embed signatures in the database; independently check the sidecar too.
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$base/arch/$(basename "$pkg").sig" -o "$pkg.sig"
     gpg --batch --homedir "$tmp/arch/gpg" --verify "$pkg.sig" "$pkg"
 done
 echo 'PASS: Pacman HTTPS metadata and signed package download'
+
+# DNF5: verify signed metadata, download ARM64 packages, check RPM signatures.
+mkdir -p "$tmp/rpm/root" "$tmp/rpm/repos" "$tmp/rpm/packages" "$tmp/rpm/db"
+# Verify the exact public bytes before asking DNF5 to refresh metadata.
+for file in repomd.xml repomd.xml.asc; do
+    curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 \
+        -D "$tmp/rpm/$file.headers" "$base/rpm/repodata/$file" -o "$tmp/rpm/$file"
+    grep -Ei '^(age|cache-control|date|etag|last-modified|x-cache):' "$tmp/rpm/$file.headers" || :
+done
+sha256sum "$tmp/rpm/repomd.xml" "$tmp/rpm/repomd.xml.asc"
+gpgv --keyring "$tmp/key.gpg" "$tmp/rpm/repomd.xml.asc" "$tmp/rpm/repomd.xml"
+printf '[main]\n' > "$tmp/dnf.conf"
+cat > "$tmp/rpm/repos/gaokun3.repo" <<EOF
+[gaokun3]
+name=Gaokun3
+baseurl=$base/rpm/
+enabled=1
+gpgcheck=1
+repo_gpgcheck=1
+gpgkey=file://$tmp/key.asc
+skip_if_unavailable=0
+EOF
+dnf=(dnf5 -y --forcearch=aarch64 --releasever=45 --installroot="$tmp/rpm/root" --config="$tmp/dnf.conf" --setopt=reposdir="$tmp/rpm/repos")
+if ! "${dnf[@]}" makecache --refresh; then
+    # Preserve client diagnostics without changing signature policy.
+    find "$tmp/rpm/root/var/log" -type f -name '*.log' -exec tail -n 40 {} \;
+    exit 1
+fi
+"${dnf[@]}" repoquery kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support
+"${dnf[@]}" download --destdir="$tmp/rpm/packages" kernel-gaokun3 kernel-gaokun3-core kernel-gaokun3-modules gaokun3-firmware gaokun3-support
+rpm --dbpath "$tmp/rpm/db" --import "$tmp/key.asc"
+rpmkeys --dbpath "$tmp/rpm/db" --checksig "$tmp"/rpm/packages/*.rpm
+echo 'PASS: DNF5 HTTPS metadata and signed package download'
+
 echo 'PASS: all published repository clients'
