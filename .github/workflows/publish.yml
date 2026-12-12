@@ -8,7 +8,7 @@ on:
         default: false
   push:
     branches: [main]
-    paths: [releases.env, build.sh, fetch.py, index.py, .github/workflows/publish.yml]
+    paths: [releases.env, build.sh, fetch.py, index.py, check.sh, .github/workflows/publish.yml]
 
 permissions:
   contents: read
@@ -36,6 +36,10 @@ jobs:
           GPGKEY="$(gpg --batch --with-colons --list-secret-keys | awk -F: '$1=="fpr"{print $10; exit}')"
           export GPGKEY
           ./build.sh
+      - name: Test published repository with native clients
+        run: |
+          sudo apt-get install -y dnf5
+          sudo ./check.sh
 
   publish:
     if: github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && inputs.publish
