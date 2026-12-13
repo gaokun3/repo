@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-面向华为 MateBook E Go（Gaokun3）的 [ARM64 签名软件源](https://gaokun3.github.io/repo/)。软件包来自 [gaokun3/packages](https://github.com/gaokun3/packages/releases)，覆盖内核、模块、可选头文件、固件、板级支持、定制用户态和传感器配置。`gaokun3-userspace` 元包会安装对应的相机、指纹、传感器、VA-API 组件及 `gaokun3-sensors-config`。
+面向华为 MateBook E Go（Gaokun3）的 [ARM64 签名软件源](https://gaokun3.github.io/repo/)。软件包来自 [gaokun3/packages](https://github.com/gaokun3/packages/releases)，覆盖内核、模块、可选头文件、固件、板级支持、可选 EL2/KVM 引导（`gaokun3-el2`）、定制用户态和传感器配置。`gaokun3-userspace` 元包会安装对应的相机、指纹、传感器、VA-API 组件及 `gaokun3-sensors-config`。
 
 **生产签名公钥指纹（OpenPGP）** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5`
 
@@ -70,6 +70,10 @@ Server = https://gaokun3.github.io/repo/arch/
 ```
 
 执行 `sudo pacman -Syu linux-gaokun3 gaokun3-userspace` 完整升级系统，避免局部升级。
+
+### 可选 EL2 / KVM 引导（`gaokun3-el2`）
+
+默认镜像以 EL1 启动。如需在保留原 EL1 启动项的同时启用 KVM 虚拟化，可按需安装 `gaokun3-el2`（Ubuntu / Debian 执行 `sudo apt install gaokun3-el2`，Fedora 执行 `sudo dnf install --refresh gaokun3-el2`，Arch ARM 执行 `sudo pacman -Syu gaokun3-el2`）。该包会自动拉起配套版本内核与 `gaokun3-support`，向 `/boot/efi` 部署 `slbounce`、`qebspil`、`tcblaunch.exe` 和 DSP 固件副本，并新增一个并存的 `[EL2/KVM]` UKI 启动项（`*-el2.efi`），不改动原 EL1 启动项与 `loader.conf`。卸载 `gaokun3-el2`（`apt purge` / `dnf remove` / `pacman -R`）会按 `/var/lib/gaokun3/el2/ledger.json` 账本零残留清理所有新增文件并回到纯 EL1。EL2 模式下无 QHEE，三大 DSP 由 UEFI 预启动（`qcom,broken-reset`），若运行期 DSP 崩溃需整机重启恢复。
 
 ## 旧版镜像
 

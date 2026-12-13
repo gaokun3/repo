@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Signed ARM64 packages](https://gaokun3.github.io/repo/) for Huawei MateBook E Go (Gaokun3). This site distributes the kernel, modules, optional headers, firmware, board support, patched userspace and sensor configuration from [gaokun3/packages](https://github.com/gaokun3/packages/releases). `gaokun3-userspace` pulls in the matching camera, fingerprint, sensor and VA-API packages, including `gaokun3-sensors-config`.
+[Signed ARM64 packages](https://gaokun3.github.io/repo/) for Huawei MateBook E Go (Gaokun3). This site distributes the kernel, modules, optional headers, firmware, board support, optional EL2/KVM boot (`gaokun3-el2`), patched userspace and sensor configuration from [gaokun3/packages](https://github.com/gaokun3/packages/releases). `gaokun3-userspace` pulls in the matching camera, fingerprint, sensor and VA-API packages, including `gaokun3-sensors-config`.
 
 **Production signing key fingerprint (OpenPGP):** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5`
 
@@ -70,6 +70,10 @@ Server = https://gaokun3.github.io/repo/arch/
 ```
 
 Run `sudo pacman -Syu linux-gaokun3 gaokun3-userspace` on a package-managed image. Avoid partial upgrades.
+
+### Optional EL2 / KVM boot (`gaokun3-el2`)
+
+Default images boot in EL1. To enable KVM virtualization alongside the existing EL1 boot entry, install the optional `gaokun3-el2` package (`sudo apt install gaokun3-el2` on Ubuntu/Debian, `sudo dnf install --refresh gaokun3-el2` on Fedora, or `sudo pacman -Syu gaokun3-el2` on Arch ARM). It pulls in the matching kernel and `gaokun3-support`, deploys `slbounce`, `qebspil`, `tcblaunch.exe` and DSP firmware copies into `/boot/efi`, and adds a side-by-side `[EL2/KVM]` UKI entry (`*-el2.efi`) while leaving the original EL1 entry and `loader.conf` untouched. Removing `gaokun3-el2` (`apt purge` / `dnf remove` / `pacman -R`) cleans up every file recorded in `/var/lib/gaokun3/el2/ledger.json` and returns to pure EL1. In EL2 mode without QHEE, DSP subsystems are pre-started by UEFI (`qcom,broken-reset`) and require a reboot if a DSP crashes.
 
 ## Earlier images
 
