@@ -2,7 +2,7 @@
 
 **English** · [简体中文](README.zh-CN.md)
 
-[Signed ARM64 packages](https://gaokun3.github.io/repo/) for Huawei MateBook E Go (Gaokun3). This site distributes the kernel, modules, optional headers, firmware, board support, optional EL2/KVM boot (`gaokun3-el2`), optional Visor graphical boot manager (`gaokun3-visor`), patched userspace and sensor configuration from [gaokun3/packages](https://github.com/gaokun3/packages/releases). `gaokun3-userspace` pulls in the matching camera, fingerprint, sensor and VA-API packages, including `gaokun3-sensors-config`.
+[Signed ARM64 packages](https://gaokun3.github.io/repo/) for Huawei MateBook E Go (Gaokun3). This site distributes the kernel, modules, optional headers, firmware, board support, optional EL2/KVM boot (`gaokun3-el2`), optional Visor graphical boot manager (`gaokun3-visor`), optional Plymouth splash theme (`gaokun3-plymouth-theme`), patched userspace and sensor configuration from [gaokun3/packages](https://github.com/gaokun3/packages/releases). `gaokun3-userspace` pulls in the matching camera, fingerprint (Goodix GDIX5125 and FocalTech FTE7001), sensor and VA-API packages, including `gaokun3-sensors-config`.
 
 **Production signing key fingerprint (OpenPGP):** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5`
 
@@ -78,6 +78,10 @@ Default images boot in EL1. To enable KVM virtualization alongside the existing 
 ### Optional Visor graphical boot manager (`gaokun3-visor`)
 
 Default images use `systemd-boot`. For a touch-enabled graphical menu with Huawei logo handoff, install the optional `gaokun3-visor` package (`sudo apt install gaokun3-visor` on Ubuntu/Debian, `sudo dnf install --refresh gaokun3-visor` on Fedora, or `sudo pacman -Syu gaokun3-visor` on Arch ARM). It deploys the Gaokun3-adapted [Visor BootManager](https://github.com/gaokun3/Visor-BootManager) into `/boot/efi/EFI/visor`, backs up and activates `\EFI\BOOT\BOOTAA64.EFI` while leaving `\EFI\systemd\systemd-bootaa64.efi` and `\loader\loader.conf` intact, and automatically syncs EL2 UEFI drivers in `\EFI\visor\drivers\` whenever `gaokun3-el2` is also installed (in any order). Customize `/boot/efi/EFI/visor/boot.conf` directly; upgrades and `apt remove` preserve a modified config while restoring `systemd-boot`, and `apt purge` / `dnf remove` / `pacman -R` cleanly removes managed files and returns to `systemd-boot`.
+
+### Optional Plymouth splash theme (`gaokun3-plymouth-theme`)
+
+To install the Gaokun3 boot and shutdown animation assets, install the optional `gaokun3-plymouth-theme` package (`sudo apt install gaokun3-plymouth-theme` on Ubuntu/Debian, `sudo dnf install --refresh gaokun3-plymouth-theme` on Fedora, or `sudo pacman -Syu gaokun3-plymouth-theme` on Arch ARM). The package only installs theme files and leaves local boot configuration untouched; set `Theme=gaokun3` in `/etc/plymouth/plymouthd.conf`, append `splash` to `/etc/kernel/cmdline`, and run `sudo gaokun3-uki rebuild` with `/boot/efi` mounted to activate it.
 
 ## Earlier images
 

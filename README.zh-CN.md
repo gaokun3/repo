@@ -2,7 +2,7 @@
 
 [English](README.md) · **简体中文**
 
-面向华为 MateBook E Go（Gaokun3）的 [ARM64 签名软件源](https://gaokun3.github.io/repo/)。软件包来自 [gaokun3/packages](https://github.com/gaokun3/packages/releases)，覆盖内核、模块、可选头文件、固件、板级支持、可选 EL2/KVM 引导（`gaokun3-el2`）、可选 Visor 图形引导器（`gaokun3-visor`）、定制用户态和传感器配置。`gaokun3-userspace` 元包会安装对应的相机、指纹、传感器、VA-API 组件及 `gaokun3-sensors-config`。
+面向华为 MateBook E Go（Gaokun3）的 [ARM64 签名软件源](https://gaokun3.github.io/repo/)。软件包来自 [gaokun3/packages](https://github.com/gaokun3/packages/releases)，覆盖内核、模块、可选头文件、固件、板级支持、可选 EL2/KVM 引导（`gaokun3-el2`）、可选 Visor 图形引导器（`gaokun3-visor`）、可选 Plymouth 开关机动画（`gaokun3-plymouth-theme`）、定制用户态和传感器配置。`gaokun3-userspace` 元包会安装对应的相机、指纹（Goodix GDIX5125 与 FocalTech FTE7001）、传感器、VA-API 组件及 `gaokun3-sensors-config`。
 
 **生产签名公钥指纹（OpenPGP）** `F7C52EBFB956CDAADB3F7085CAFB663D5BE520B5`
 
@@ -78,6 +78,10 @@ Server = https://gaokun3.github.io/repo/arch/
 ### 可选 Visor 图形引导器（`gaokun3-visor`）
 
 默认镜像使用 `systemd-boot`。如需带触控与华为 Logo 无缝过渡的图形引导菜单，可按需安装 `gaokun3-visor`（Ubuntu / Debian 执行 `sudo apt install gaokun3-visor`，Fedora 执行 `sudo dnf install --refresh gaokun3-visor`，Arch ARM 执行 `sudo pacman -Syu gaokun3-visor`）。该包将适配 Gaokun3 的 [Visor BootManager](https://github.com/gaokun3/Visor-BootManager) 部署到 `/boot/efi/EFI/visor`，备份原引导文件后替换 `\EFI\BOOT\BOOTAA64.EFI`，完整保留 `\EFI\systemd\systemd-bootaa64.efi` 与 `\loader\loader.conf`；若同时安装了 `gaokun3-el2`，无论先后顺序都会自动同步 `\EFI\visor\drivers\` 中的 EL2 驱动。可直接编辑 `/boot/efi/EFI/visor/boot.conf` 自定义外观与倒计时；卸载时先原子切回 `systemd-boot` 再按账本清理（`apt remove` 保留用户修改过的 `boot.conf`，`apt purge` / `dnf remove` / `pacman -R` 彻底清除受管文件并回到初始 `systemd-boot` 状态）。
+
+### 可选 Plymouth 开关机动画（`gaokun3-plymouth-theme`）
+
+如需横竖屏开关机动画主题，可按需安装 `gaokun3-plymouth-theme`（Ubuntu / Debian 执行 `sudo apt install gaokun3-plymouth-theme`，Fedora 执行 `sudo dnf install --refresh gaokun3-plymouth-theme`，Arch ARM 执行 `sudo pacman -Syu gaokun3-plymouth-theme`）。该包仅安装主题文件，不改动本机配置；启用时在 `/etc/plymouth/plymouthd.conf` 的 `[Daemon]` 段设置 `Theme=gaokun3`，在 `/etc/kernel/cmdline` 末尾追加 `splash`，并在挂载 `/boot/efi` 后执行 `sudo gaokun3-uki rebuild`。
 
 ## 旧版镜像
 
